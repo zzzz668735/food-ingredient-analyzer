@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 食品配料表解读助手</title>
+<style>
+  :root {
+    --green: #16a34a;
+    --green-bg: #f0fdf4;
+    --green-border: #bbf7d0;
+    --yellow: #ca8a04;
+    --yellow-bg: #fefce8;
+    --yellow-border: #fde68a;
+    --red: #dc2626;
+    --red-bg: #fef2f2;
+    --red-border: #fecaca;
+    --gray: #64748b;
+    --gray-bg: #f8fafc;
+    --ink: #1e293b;
+    --card: #ffffff;
+    --shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 4px 14px rgba(15, 23, 42, .06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background: linear-gradient(180deg, #f0fdf4 0%, #f8fafc 320px);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  header {
+    text-align: center;
+    padding: 40px 16px 24px;
+  }
+  header h1 {
+    font-size: 28px;
+    color: var(--green);
+    letter-spacing: 1px;
+  }
+  header p {
+    margin-top: 8px;
+    color: var(--gray);
+    font-size: 15px;
+  }
+  main {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 16px 48px;
+  }
+  .panel {
+    background: var(--card);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  textarea {
+    width: 100%;
+    height: 120px;
+    border: 1.5px solid #d1d5db;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 15px;
+    line-height: 1.7;
+    resize: vertical;
+    outline: none;
+    transition: border-color .2s;
+  }
+  textarea:focus { border-color: var(--green); }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    align-items: center;
+  }
+  button {
+    border: none;
+    border-radius: 999px;
+    padding: 10px 20px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s, opacity .15s;
+    font-family: inherit;
+  }
+  button:hover { transform: translateY(-1px); }
+  #analyzeBtn {
+    background: var(--green);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 11px 28px;
+    box-shadow: 0 3px 10px rgba(22, 163, 74, .3);
+  }
+  .demo-btn {
+    background: var(--gray-bg);
+    color: var(--gray);
+    border: 1px solid #e2e8f0;
+  }
+  .hint {
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: #94a3b8;
+  }
+  /* 统计卡 */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 560px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+  .stat {
+    border-radius: 12px;
+    padding: 14px 10px;
+    text-align: center;
+    border: 1px solid var(--green-border);
+  }
+  .stat .num { font-size: 26px; font-weight: 700; }
+  .stat .label { font-size: 12.5px; color: var(--gray); margin-top: 4px; }
+  .stat.total { background: var(--gray-bg); border-color: #e2e8f0; }
+  .stat.safe { background: var(--green-bg); }
+  .stat.safe .num { color: var(--green); }
+  .stat.warn { background: var(--yellow-bg); border-color: var(--yellow-border); }
+  .stat.warn .num { color: var(--yellow); }
+  .stat.risk { background: var(--red-bg); border-color: var(--red-border); }
+  .stat.risk .num { color: var(--red); }
+  /* 过敏原警示 */
+  .allergen-box {
+    display: none;
+    background: #fff7ed;
+    border: 1.5px solid #fed7aa;
+    color: #9a3412;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+  .allergen-box.show { display: block; }
+  /* 成分卡 */
+  .ing-card {
+    display: flex;
+    gap: 14px;
+    border: 1px solid #e8edf3;
+    border-left-width: 5px;
+    border-radius: 10px;
+    padding: 13px 16px;
+    margin-bottom: 10px;
+    background: var(--card);
+  }
+  .ing-card.green { border-left-color: var(--green); }
+  .ing-card.yellow { border-left-color: var(--yellow); }
+  .ing-card.red { border-left-color: var(--red); }
+  .ing-card.unknown { border-left-color: #94a3b8; }
+  .ing-main { flex: 1; min-width: 0; }
+  .ing-name { font-size: 15.5px; font-weight: 700; }
+  .ing-tags { margin: 6px 0 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    font-size: 11.5px;
+    padding: 2.5px 9px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .tag.green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+  .tag.yellow { background: var(--yellow-bg); color: var(--yellow); border: 1px solid var(--yellow-border); }
+  .tag.red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+  .tag.unknown { background: var(--gray-bg); color: var(--gray); border: 1px solid #e2e8f0; }
+  .tag.allergen { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
+  .ing-desc { font-size: 13.5px; color: #475569; line-height: 1.65; }
+  .badge {
+    align-self: flex-start;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 8px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+  .badge.green { background: var(--green-bg); color: var(--green); }
+  .badge.yellow { background: var(--yellow-bg); color: var(--yellow); }
+  .badge.red { background: var(--red-bg); color: var(--red); }
+  .badge.unknown { background: var(--gray-bg); color: var(--gray); }
+  /* 综合评价 */
+  .overall {
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    gap: 18px;
+    align-items: center;
+  }
+  .overall.good { background: var(--green-bg); border: 1.5px solid var(--green-border); }
+  .overall.mid { background: var(--yellow-bg); border: 1.5px solid var(--yellow-border); }
+  .overall.bad { background: var(--red-bg); border: 1.5px solid var(--red-border); }
+  .score {
+    font-size: 34px;
+    font-weight: 800;
+    min-width: 76px;
+    text-align: center;
+  }
+  .overall.good .score { color: var(--green); }
+  .overall.mid .score { color: var(--yellow); }
+  .overall.bad .score { color: var(--red); }
+  .score small { display: block; font-size: 12px; font-weight: 500; color: var(--gray); margin-top: 2px; }
+  .advice { font-size: 14px; line-height: 1.75; color: #334155; }
+  .advice b { color: var(--ink); }
+  footer {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 12.5px;
+    padding: 18px 16px 30px;
+    line-height: 1.8;
+  }
+  .hidden { display: none; }
+  #placeholder {
+    text-align: center;
+    color: #94a3b8;
+    padding: 34px 10px;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🥗 AI 食品配料表解读助手</h1>
+  <p>粘贴食品包装上的配料表，AI 帮你看懂每一种成分的作用与风险</p>
+</header>
+
+<main>
+  <div class="panel">
+    <textarea id="ingredientInput" placeholder="请粘贴配料表，例如：水、白砂糖、果葡糖浆、二氧化碳、焦糖色、磷酸、咖啡因、食用香精……"></textarea>
+    <div class="btn-row">
+      <button id="analyzeBtn">🔍 AI 智能解读</button>
+      <button class="demo-btn" data-demo="cola">示例 · 可乐</button>
+      <button class="demo-btn" data-demo="yogurt">示例 · 酸奶</button>
+      <button class="demo-btn" data-demo="latiao">示例 · 辣条</button>
+      <button class="demo-btn" data-demo="bread">示例 · 全麦面包</button>
+    </div>
+    <div class="hint">支持逗号、顿号、分号、换行等多种分隔格式，自动忽略括号中的含量注记。</div>
+  </div>
+
+  <div id="resultArea" class="hidden">
+    <div class="stats-row">
+      <div class="stat total"><div class="num" id="statTotal">0</div><div class="label">识别成分总数</div></div>
+      <div class="stat safe"><div class="num" id="statGreen">0</div><div class="label">🟢 安全 / 天然</div></div>
+      <div class="stat warn"><div class="num" id="statYellow">0</div><div class="label">🟡 需注意摄入量</div></div>
+      <div class="stat risk"><div class="num" id="statRed">0</div><div class="label">🔴 高风险成分</div></div>
+    </div>
+
+    <div id="allergenBox" class="allergen-box"></div>
+
+    <div id="ingredientList"></div>
+
+    <div id="overallCard" class="overall mid">
+      <div class="score"><span id="scoreNum">--</span><small>综合健康评分</small></div>
+      <div class="advice" id="adviceText"></div>
+    </div>
+  </div>
+
+  <div id="placeholder" class="panel">点击「AI 智能解读」，或先试试上方示例配料表 👆</div>
+</main>
+
+<footer>
+  AI 食品配料表解读助手 ·《人工智能基础与应用》课程大作业作品<br>
+  解读结果基于内置配料知识库自动生成，仅供健康饮食参考，不构成医学建议。
+</footer>
+
+<script>
+// ============ 配料知识库（AI 辅助整理，覆盖 GB 2760 常见添加剂与 GB 7718 八类致敏物质） ============
+const KB = [
+  // —— 绿色：天然原料 / 安全性高 ——
+  { n: "水", alias: ["饮用水","纯净水","生活饮用水"], cat: "原料", lv: "green", d: "产品的基础原料，无健康风险。" },
+  { n: "白砂糖", alias: ["砂糖","蔗糖"], cat: "糖类", lv: "green", d: "常用天然甜味剂，安全性高；但糖摄入过多会增加肥胖与龋齿风险，注意总量。" },
+  { n: "冰糖", alias: [], cat: "糖类", lv: "green", d: "白砂糖的再制品，安全性同白砂糖。" },
+  { n: "葡萄糖", alias: [], cat: "糖类", lv: "green", d: "人体可直接吸收的单糖，常见于运动饮料；糖尿病人需注意。" },
+  { n: "果糖", alias: [], cat: "糖类", lv: "green", d: "天然单糖，甜度高；过量摄入同样带来能量过剩问题。" },
+  { n: "食用盐", alias: ["食盐","盐"], cat: "调味", lv: "green", d: "必需调味品，但成人每日建议不超过 5 克，高钠摄入与高血压相关。" },
+  { n: "鸡蛋", alias: ["鲜鸡蛋","全蛋液","蛋制品"], cat: "原料", lv: "green", d: "优质蛋白来源，营养密度高。" },
+  { n: "小麦粉", alias: ["面粉","小麦"], cat: "原料", lv: "green", d: "主食基础原料。含麸质，麸质过敏人群需留意。" },
+  { n: "全麦粉", alias: ["全麦面粉"], cat: "原料", lv: "green", d: "保留麸皮与胚芽的整粒小麦粉，膳食纤维与 B 族维生素更丰富，比精制面粉更健康。" },
+  { n: "燕麦", alias: ["燕麦片"], cat: "原料", lv: "green", d: "富含 β-葡聚糖，有助于调节血脂，是公认的健康谷物。" },
+  { n: "玉米淀粉", alias: ["淀粉","食用淀粉"], cat: "原料", lv: "green", d: "常见增稠/挂浆原料，安全性高。" },
+  { n: "马铃薯淀粉", alias: [], cat: "原料", lv: "green", d: "天然淀粉，用于增稠与改善口感。" },
+  { n: "大豆分离蛋白", alias: ["大豆蛋白","大豆"], cat: "原料", lv: "green", d: "植物蛋白来源，常见于素肉与蛋白棒；大豆为八大过敏原之一。" },
+  { n: "乳清蛋白", alias: ["浓缩乳清蛋白","乳清蛋白粉"], cat: "原料", lv: "green", d: "牛奶来源的优质完全蛋白，吸收率高；乳类过敏者慎用。" },
+  { n: "生牛乳", alias: ["牛乳","鲜牛奶","牛奶","全脂乳粉","脱脂乳粉","乳粉"], cat: "原料", lv: "green", d: "优质钙与蛋白来源，配料表第一位说明乳含量高，是好酸奶的重要标志；乳类过敏者慎用。" },
+  { n: "保加利亚乳杆菌", alias: [], cat: "菌种", lv: "green", d: "酸奶发酵菌种，有助于乳糖消化，无健康风险。" },
+  { n: "嗜热链球菌", alias: [], cat: "菌种", lv: "green", d: "酸奶发酵菌种，与保加利亚乳杆菌协同产酸，无健康风险。" },
+  { n: "维生素 C", alias: ["抗坏血酸","L-抗坏血酸","维生素c"], cat: "营养强化", lv: "green", d: "既是营养强化剂又是天然抗氧化剂，安全性高。" },
+  { n: "维生素 E", alias: ["生育酚"], cat: "营养强化", lv: "green", d: "脂溶性抗氧化剂，用于防止油脂氧化，安全性高。" },
+  { n: "柠檬酸", alias: [], cat: "酸度调节剂", lv: "green", d: "天然存在于柑橘水果中，用于调节酸味，安全性很高。" },
+  { n: "乳酸", alias: [], cat: "酸度调节剂", lv: "green", d: "发酵来源的天然有机酸，安全性高。" },
+  { n: "苹果酸", alias: [], cat: "酸度调节剂", lv: "green", d: "天然存在于苹果等水果中的有机酸，安全性高。" },
+  { n: "柠檬酸钠", alias: [], cat: "酸度调节剂", lv: "green", d: "柠檬酸的钠盐，用于调节酸度，常规用量安全。" },
+  { n: "碳酸氢钠", alias: ["小苏打"], cat: "膨松剂", lv: "green", d: "即小苏打，受热产生二氧化碳使面点蓬松，安全性高。" },
+  { n: "二氧化碳", alias: [], cat: "其他", lv: "green", d: "碳酸饮料的起泡剂，本身无健康风险。" },
+  { n: "酵母", alias: ["天然酵母","干酵母"], cat: "其他", lv: "green", d: "面包发酵用微生物，无健康风险。" },
+  { n: "蜂蜜", alias: [], cat: "糖类", lv: "green", d: "天然甜味料，含少量活性成分；1 岁以下婴儿不可食用。" },
+  { n: "橄榄油", alias: ["特级初榨橄榄油"], cat: "油脂", lv: "green", d: "富含单不饱和脂肪酸，是较健康的食用油。" },
+  { n: "花生油", alias: [], cat: "油脂", lv: "green", d: "常见食用油；花生为八大过敏原之一。" },
+  { n: "菜籽油", alias: [], cat: "油脂", lv: "green", d: "常见食用油，脂肪酸组成较均衡。" },
+  { n: "葵花籽油", alias: [], cat: "油脂", lv: "green", d: "富含维生素 E 的常见食用油。" },
+  { n: "可可粉", alias: ["可可液块","可可脂"], cat: "原料", lv: "green", d: "巧克力核心原料，含多酚类物质；脂肪与能量较高，注意适量。" },
+  { n: "咖啡因", alias: [], cat: "其他", lv: "yellow", d: "中枢兴奋物质，适量提神；儿童、孕妇及敏感人群应控制摄入，晚间饮用影响睡眠。" },
+  { n: "茶叶", alias: ["茶粉","绿茶粉","抹茶粉"], cat: "原料", lv: "green", d: "天然原料，含茶多酚等抗氧化成分。" },
+  { n: "红枣", alias: ["枣","枸杞"], cat: "原料", lv: "green", d: "传统食药同源原料，天然健康。" },
+  { n: "辣椒", alias: ["辣椒粉","辣椒提取物"], cat: "调味", lv: "green", d: "天然调味原料，所含辣椒素有促进代谢等作用，肠胃敏感者适量。" },
+  { n: "花椒", alias: ["八角","桂皮","香辛料"], cat: "调味", lv: "green", d: "传统香辛料，天然调味，安全性高。" },
+  { n: "赤藓糖醇", alias: [], cat: "甜味剂", lv: "green", d: "天然来源糖醇，几乎不升血糖不产热量，耐受性好；过量可能轻度胀气。" },
+  { n: "木糖醇", alias: [], cat: "甜味剂", lv: "green", d: "常用无糖口香糖甜味剂，不致龋齿；过量有轻泻作用。" },
+  { n: "苹果汁", alias: ["浓缩苹果汁","果汁"], cat: "原料", lv: "green", d: "天然果汁原料；注意果汁含天然糖分，不算『零糖』。" },
+  { n: "橙汁", alias: ["浓缩橙汁"], cat: "原料", lv: "green", d: "天然果汁原料，含维生素 C。" },
+  // —— 黄色：合法加工成分，限量内安全，长期大量摄入需注意 ——
+  { n: "果葡糖浆", alias: ["葡萄糖浆","玉米糖浆","高果糖玉米糖浆"], cat: "糖类", lv: "yellow", d: "果糖与葡萄糖混合糖浆，甜度高成本低。含较多游离果糖，长期大量摄入与脂肪肝、肥胖相关，是最值得警惕的糖来源之一。" },
+  { n: "麦芽糖浆", alias: ["麦芽糊精"], cat: "糖类", lv: "yellow", d: "淀粉转化糖浆，升糖指数高，营养价值低，属于『隐形糖』。" },
+  { n: "黄油", alias: ["奶油","无水黄油"], cat: "油脂", lv: "yellow", d: "乳脂肪制品，饱和脂肪含量高，长期过量摄入不利于心血管健康。" },
+  { n: "棕榈油", alias: [], cat: "油脂", lv: "yellow", d: "加工食品最常用油脂，饱和脂肪比例高，且高温反复使用时可能产生有害物。" },
+  { n: "食用香精", alias: ["香精","食品用香精","食用香料"], cat: "增香剂", lv: "yellow", d: "模拟风味的合成/调配香料，合规使用安全，但『香精味』往往意味着风味不是来自真材实料。" },
+  { n: "卡拉胶", alias: [], cat: "增稠剂", lv: "yellow", d: "海藻来源凝胶剂，常见于酸奶果冻；近年有肠道炎症争议，限量内使用一般认为安全。" },
+  { n: "瓜尔胶", alias: ["槐豆胶","阿拉伯胶","罗望子胶"], cat: "增稠剂", lv: "yellow", d: "植物胶类增稠稳定剂，过量可能引起腹胀，常规用量安全。" },
+  { n: "黄原胶", alias: [], cat: "增稠剂", lv: "yellow", d: "发酵法制得的增稠剂，应用极广；常规用量安全，过量或影响消化。" },
+  { n: "果胶", alias: ["明胶"], cat: "增稠剂", lv: "yellow", d: "水果/动物来源的凝胶增稠剂；果胶为膳食纤维，明胶来自动物皮骨，常规使用安全。" },
+  { n: "单硬脂酸甘油酯", alias: ["单甘酯","蒸馏单硬脂酸甘油酯"], cat: "乳化剂", lv: "yellow", d: "最常用乳化剂，让油水混合均匀；安全性尚可，但常伴随高油高脂配方出现。" },
+  { n: "蔗糖脂肪酸酯", alias: [], cat: "乳化剂", lv: "yellow", d: "乳化剂，帮助油水融合；常规用量安全。" },
+  { n: "山梨酸钾", alias: ["山梨酸"], cat: "防腐剂", lv: "yellow", d: "常用防腐剂，毒性低、可参与人体代谢，合规使用安全性较好，但『保质期很长』的食品往往依赖它。" },
+  { n: "脱氢乙酸钠", alias: ["脱氢乙酸"], cat: "防腐剂", lv: "yellow", d: "广谱防腐剂，2025 年起国标已禁止在黄油、面包等 7 类食品中使用；出现于其他食品时说明保质期需求较长。" },
+  { n: "苯甲酸钠", alias: ["苯甲酸"], cat: "防腐剂", lv: "yellow", d: "传统防腐剂，与维生素 C 共存时可能生成微量苯，各国均严格限量。" },
+  { n: "柠檬黄", alias: ["日落黄","胭脂红","苋菜红","靛蓝","诱惑红"], cat: "着色剂", lv: "yellow", d: "人工合成色素，仅限部分食品使用；部分研究提示与儿童多动可能相关，儿童食品应尽量避免。" },
+  { n: "辣椒红", alias: ["红曲红","甜菜红","栀子蓝","β-胡萝卜素"], cat: "着色剂", lv: "yellow", d: "天然/合成来源色素，用于改善卖相；天然色素相对安全。" },
+  { n: "阿斯巴甜", alias: ["阿斯巴甜（含苯丙氨酸）"], cat: "甜味剂", lv: "yellow", d: "常用人工甜味剂；苯丙酮尿症患者禁用。2023 年 WHO 将其列为『可能致癌（2B 类）』，日常少量无碍但不必依赖。" },
+  { n: "安赛蜜", alias: ["乙酰磺胺酸钾"], cat: "甜味剂", lv: "yellow", d: "人工甜味剂，常与阿斯巴甜、三氯蔗糖复配使用；常规量安全。" },
+  { n: "三氯蔗糖", alias: ["蔗糖素"], cat: "甜味剂", lv: "yellow", d: "高倍人工甜味剂，几乎不参与代谢；近年研究提示可能影响肠道菌群，适度控制。" },
+  { n: "甜蜜素", alias: ["环己基氨基磺酸钠"], cat: "甜味剂", lv: "yellow", d: "人工甜味剂，多国允许限量使用但争议较多；不得用于婴幼儿食品。" },
+  { n: "糖精钠", alias: ["糖精"], cat: "甜味剂", lv: "yellow", d: "最老牌人工甜味剂，安全性争议历史最长，现已严格限量使用；口感有金属余味。" },
+  { n: "焦糖色", alias: ["焦糖色素","普通焦糖"], cat: "着色剂", lv: "yellow", d: "应用最广的食用色素（可乐的『黑』就来自它），天然糖类加热制得；常规用量安全。" },
+  { n: "磷酸", alias: ["磷酸二氢钠"], cat: "酸度调节剂", lv: "yellow", d: "可乐类饮料的酸性来源，口感比柠檬酸更『冲』；磷摄入过多可能影响钙平衡，不宜长期大量饮用。" },
+  { n: "植物油", alias: ["精炼植物油","食用植物油","大豆油","玉米油"], cat: "油脂", lv: "yellow", d: "精炼加工油脂，常见于零食油炸工艺；注意脂肪摄入总量，反复高温油炸时可能产生有害物。" },
+  { n: "明胶", alias: [], cat: "增稠剂", lv: "yellow", d: "动物皮骨来源的凝胶剂，常见于酸奶、果冻、软糖；常规使用安全。" },
+  // —— 红色：高风险 / 严格限量 / 曾被滥用的成分 ——
+  { n: "亚硝酸钠", alias: ["亚硝酸钾"], cat: "防腐剂", lv: "red", d: "护色防腐剂，用于腌腊肉制品。本身毒性较高、限量极严，与肉中胺类可生成强致癌物亚硝胺——加工肉制品建议少吃。" },
+  { n: "硝酸钠", alias: ["硝酸钾"], cat: "防腐剂", lv: "red", d: "与亚硝酸钠同类的护色剂，可在体内转化为亚硝酸盐，严格限量使用。" },
+  { n: "氢化植物油", alias: ["部分氢化植物油","人造奶油","植物奶油","植脂末","代可可脂","起酥油"], cat: "油脂", lv: "red", d: "可能含反式脂肪酸，明确升高『坏胆固醇』、降低『好胆固醇』，显著增加心血管疾病风险。WHO 建议尽量减少到接近于零。" },
+  { n: "特丁基对苯二酚", alias: ["TBHQ","叔丁基对苯二酚"], cat: "抗氧化剂", lv: "red", d: "油脂抗氧化剂，防哈喇味；大剂量动物实验出现不良反应，限量严格，常见于油炸零食。" },
+  { n: "丁基羟基茴香醚", alias: ["BHA","二丁基羟基甲苯","BHT"], cat: "抗氧化剂", lv: "red", d: "油溶性抗氧化剂，动物实验提示潜在致癌争议，多国已收紧使用范围。" },
+  { n: "溴酸钾", alias: [], cat: "面粉处理剂", lv: "red", d: "曾被用作面粉增筋剂，后被证实有致癌性，中国及多国已明确禁用。正规品牌不应出现，遇到即属违规添加。" },
+  { n: "硼砂", alias: ["硼酸"], cat: "非法添加物", lv: "red", d: "非法添加物！曾见于凉皮、肉丸等以『增弹』，可致多器官蓄积中毒，国家明令禁止。" },
+  { n: "吊白块", alias: ["次硫酸氢钠甲醛"], cat: "非法添加物", lv: "red", d: "非法添加物！用于漂白腐竹、米粉等，分解产生甲醛，明确致癌，严禁加入食品。" },
+  { n: "三聚氰胺", alias: [], cat: "非法添加物", lv: "red", d: "非法添加物！历史上曾被非法加入奶制品虚增蛋白含量，可致婴幼儿肾结石，严禁出现。" },
+  { n: "苏丹红", alias: ["苏丹红一号"], cat: "非法添加物", lv: "red", d: "工业染料，非法用于辣椒制品染色，具有致癌性，严禁出现。" },
+];
+// 八大过敏原关键词（依据 GB 7718）
+const ALLERGENS = [
+  { key: "含麸质的谷物", words: ["小麦","大麦","燕麦","黑麦","全麦","麸质"] },
+  { key: "甲壳纲类（虾蟹）", words: ["虾","蟹"] },
+  { key: "鱼类", words: ["鱼"] },
+  { key: "蛋类", words: ["鸡蛋","蛋黄","蛋白粉","蛋清"] },
+  { key: "花生", words: ["花生"] },
+  { key: "大豆", words: ["大豆","黄豆","豆腐","豆粕"] },
+  { key: "乳类", words: ["乳","牛奶","奶","黄油","奶油","乳清","酪蛋白"] },
+  { key: "坚果类", words: ["杏仁","腰果","核桃","榛子","巴旦木","开心果","夏威夷果"] },
+];
+// 示例配料表
+const DEMOS = {
+  cola: "水、白砂糖、果葡糖浆、二氧化碳、焦糖色、磷酸、咖啡因、食用香精",
+  yogurt: "生牛乳、白砂糖、果胶、明胶、保加利亚乳杆菌、嗜热链球菌、食用香精",
+  latiao: "小麦粉、水、植物油、食用盐、白砂糖、辣椒、花椒、单硬脂酸甘油酯、三氯蔗糖、脱氢乙酸钠、山梨酸钾、甜蜜素、食用香精、辣椒红",
+  bread: "全麦粉、水、白砂糖、黄油、鸡蛋、酵母、食用盐、维生素 C",
+};
+// ============ 解析逻辑 ============
+function splitIngredients(text) {
+  return text
+    .replace(/[（(][^）)]*[）)]/g, "")          // 去掉括号内的含量注记
+    .split(/[，,、；;。：:\n\r\/+＋]+/)
+    .map(s => s.trim().replace(/^[\d\s.．%]+/, "").trim())
+    .filter(s => s.length > 0);
+}
+function lookup(name) {
+  const low = name.toLowerCase();
+  // 1) 精确匹配
+  for (const k of KB) {
+    if (k.n.toLowerCase() === low) return k;
+    if ((k.alias || []).some(a => a.toLowerCase() === low)) return k;
+  }
+  // 2) 关键词包含匹配（成分名中包含知识库词条，取最长者）
+  let best = null, bestLen = 0;
+  for (const k of KB) {
+    const cands = [k.n, ...(k.alias || [])];
+    for (const c of cands) {
+      if (low.includes(c.toLowerCase()) && c.length > bestLen) { best = k; bestLen = c.length; }
+    }
+  }
+  if (best) return best;
+  // 3) 泛化兜底：按后缀猜测
+  if (/油$/.test(name)) return { n: name, cat: "油脂", lv: "yellow", d: "常见食用油脂类成分，注意脂肪摄入总量。" };
+  if (/(胶|脂|酯)$/.test(name)) return { n: name, cat: "添加剂", lv: "yellow", d: "胶质/酯类加工助剂，限量内使用一般安全，属于高度加工成分。" };
+  if (/(杆菌|球菌|菌|酵母)$/.test(name)) return { n: name, cat: "菌种", lv: "green", d: "微生物发酵菌种，常见于发酵食品，无健康风险。" };
+  if (/维生素/.test(name)) return { n: name, cat: "营养强化", lv: "green", d: "维生素类营养强化剂，安全性高。" };
+  return null;
+}
+function findAllergens(names) {
+  const hits = [];
+  const joined = names.join("|");
+  for (const a of ALLERGENS) {
+    if (a.words.some(w => joined.includes(w))) hits.push(a.key);
+  }
+  return hits;
+}
+const LV_LABEL = { green: "安全", yellow: "适量", red: "高风险", unknown: "未收录" };
+// ============ 主流程 ============
+function analyze() {
+  const text = document.getElementById("ingredientInput").value;
+  const names = splitIngredients(text);
+  if (names.length === 0) {
+    alert("请先粘贴配料表内容");
+    return;
+  }
+  const results = names.map(n => ({ name: n, kb: lookup(n) }));
+  const cnt = { green: 0, yellow: 0, red: 0, unknown: 0 };
+  results.forEach(r => cnt[r.kb ? r.kb.lv : "unknown"]++);
+  // 统计卡
+  document.getElementById("statTotal").textContent = results.length;
+  document.getElementById("statGreen").textContent = cnt.green;
+  document.getElementById("statYellow").textContent = cnt.yellow;
+  document.getElementById("statRed").textContent = cnt.red;
+  // 过敏原
+  const allergens = findAllergens(names);
+  const abox = document.getElementById("allergenBox");
+  if (allergens.length) {
+    abox.textContent = "⚠️ 过敏原提醒：本配料表含有 " + allergens.join("、") + " 。对应过敏人群请务必避开此食品。";
+    abox.classList.add("show");
+  } else {
+    abox.classList.remove("show");
+  }
+  // 成分卡
+  const list = document.getElementById("ingredientList");
+  list.innerHTML = "";
+  results.forEach((r, i) => {
+    const kb = r.kb;
+    const lv = kb ? kb.lv : "unknown";
+    const card = document.createElement("div");
+    card.className = "ing-card " + lv;
+    const tags = [];
+    if (kb) tags.push('<span class="tag ' + lv + '">' + LV_LABEL[lv] + (kb.cat ? " · " + kb.cat : "") + "</span>");
+    else tags.push('<span class="tag unknown">知识库未收录</span>');
+    if (kb && isAllergenWord(r.name)) tags.push('<span class="tag allergen">过敏原相关</span>');
+    card.innerHTML = "";
+    const main = document.createElement("div"); main.className = "ing-main";
+    const name = document.createElement("div"); name.className = "ing-name"; name.textContent = (i + 1) + ". " + r.name;
+    const tagsBox = document.createElement("div"); tagsBox.className = "ing-tags"; tagsBox.innerHTML = tags.join("");
+    const desc = document.createElement("div"); desc.className = "ing-desc";
+    desc.textContent = kb ? kb.d : "知识库暂未收录该成分。它可能是区域特色原料、新原料或名称变体，建议查阅 GB 2760《食品添加剂使用标准》确认。";
+    main.appendChild(name); main.appendChild(tagsBox); main.appendChild(desc);
+    const badge = document.createElement("div");
+    badge.className = "badge " + lv;
+    badge.textContent = lv === "green" ? "🟢" : lv === "yellow" ? "🟡" : lv === "red" ? "🔴" : "⚪";
+    card.appendChild(main); card.appendChild(badge);
+    list.appendChild(card);
+  });
+  // 评分与综合评价
+  const score = Math.max(30, 100 - cnt.red * 20 - cnt.yellow * 6 - cnt.unknown * 2);
+  document.getElementById("scoreNum").textContent = score;
+  const overall = document.getElementById("overallCard");
+  const advice = document.getElementById("adviceText");
+  let level = "good", cls = "good";
+  if (cnt.red > 0) level = "bad";
+  else if (cnt.yellow > 2 || cnt.yellow > cnt.green) level = "mid";
+  overall.className = "overall " + level;
+  let sentences = [];
+  if (cnt.red > 0) {
+    sentences.push("<b>该配料表含有 " + cnt.red + " 种高风险成分</b>，建议尽量减少食用频率，选购时可与同类产品对比挑选配方更简单的。");
+  } else if (cnt.yellow > 2) {
+    sentences.push("<b>加工类成分较多（" + cnt.yellow + " 种需注意）</b>，属于典型的深加工食品，偶尔解馋可以，不建议作为日常主力零食。");
+  } else {
+    sentences.push("<b>整体配方较为干净</b>，高风险成分 0 种，可以放心地适量食用。");
+  }
+  if (allergens.length) sentences.push("注意：含 <b>" + allergens.join("、") + "</b>。");
+  sentences.push("小技巧：配料表按含量降序排列——排位越靠前的成分含量越多；配料越短、名称越『看得懂』，通常加工程度越低。");
+  advice.innerHTML = sentences.join("<br>");
+  // 显示结果
+  document.getElementById("resultArea").classList.remove("hidden");
+  document.getElementById("placeholder").classList.add("hidden");
+  document.getElementById("resultArea").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function isAllergenWord(name) {
+  return ALLERGENS.some(a => a.words.some(w => name.includes(w)));
+}
+// 事件绑定
+document.getElementById("analyzeBtn").addEventListener("click", analyze);
+document.querySelectorAll(".demo-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.getElementById("ingredientInput").value = DEMOS[btn.dataset.demo];
+    analyze();
+  });
+});
+document.getElementById("ingredientInput").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) analyze();
+});
+// 支持 URL 参数直达示例，如 ?demo=cola | yogurt | latiao | bread
+const demoParam = new URLSearchParams(location.search).get("demo");
+if (demoParam && DEMOS[demoParam]) {
+  document.getElementById("ingredientInput").value = DEMOS[demoParam];
+  analyze();
+}
+</script>
+</body>
+</html>
