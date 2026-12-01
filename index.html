@@ -235,6 +235,12 @@
       <button class="demo-btn" data-demo="yogurt">示例 · 酸奶</button>
       <button class="demo-btn" data-demo="latiao">示例 · 辣条</button>
       <button class="demo-btn" data-demo="bread">示例 · 全麦面包</button>
+      <button class="demo-btn" data-demo="chocolate">示例 · 巧克力</button>
+      <button class="demo-btn" data-demo="ham">示例 · 火腿肠</button>
+      <button class="demo-btn" data-demo="icecream">示例 · 冰淇淋</button>
+      <button class="demo-btn" data-demo="noodles">示例 · 方便面</button>
+      <button class="demo-btn" data-demo="juice">示例 · 橙汁饮料</button>
+      <button class="demo-btn" data-demo="tofu">示例 · 内酯豆腐</button>
     </div>
     <div class="hint">支持逗号、顿号、分号、换行等多种分隔格式，自动忽略括号中的含量注记。</div>
   </div>
@@ -332,6 +338,8 @@ const KB = [
   { n: "三氯蔗糖", alias: ["蔗糖素"], cat: "甜味剂", lv: "yellow", d: "高倍人工甜味剂，几乎不参与代谢；近年研究提示可能影响肠道菌群，适度控制。" },
   { n: "甜蜜素", alias: ["环己基氨基磺酸钠"], cat: "甜味剂", lv: "yellow", d: "人工甜味剂，多国允许限量使用但争议较多；不得用于婴幼儿食品。" },
   { n: "糖精钠", alias: ["糖精"], cat: "甜味剂", lv: "yellow", d: "最老牌人工甜味剂，安全性争议历史最长，现已严格限量使用；口感有金属余味。" },
+  { n: "稀奶油", alias: ["淡奶油", "动物奶油"], cat: "油脂", lv: "yellow", d: "动物稀奶油，饱和脂肪较高，冰淇淋与咖啡常用；与植脂末（氢化植物油）有本质区别。" },
+  { n: "卵磷脂", cat: "乳化剂", lv: "green", d: "大豆来源的天然乳化剂，帮助油水融合，本身还是营养素（胆碱来源）。" },
   { n: "焦糖色", alias: ["焦糖色素","普通焦糖"], cat: "着色剂", lv: "yellow", d: "应用最广的食用色素（可乐的『黑』就来自它），天然糖类加热制得；常规用量安全。" },
   { n: "磷酸", alias: ["磷酸二氢钠"], cat: "酸度调节剂", lv: "yellow", d: "可乐类饮料的酸性来源，口感比柠檬酸更『冲』；磷摄入过多可能影响钙平衡，不宜长期大量饮用。" },
   { n: "植物油", alias: ["精炼植物油","食用植物油","大豆油","玉米油"], cat: "油脂", lv: "yellow", d: "精炼加工油脂，常见于零食油炸工艺；注意脂肪摄入总量，反复高温油炸时可能产生有害物。" },
@@ -530,12 +538,18 @@ const ALLERGENS = [
   { key: "乳类", words: ["乳","牛奶","奶","黄油","奶油","乳清","酪蛋白"] },
   { key: "坚果类", words: ["杏仁","腰果","核桃","榛子","巴旦木","开心果","夏威夷果"] },
 ];
-// 示例配料表
+// 示例配料表（10 组，覆盖饮料、乳品、零食、速食、生鲜加工等类别）
 const DEMOS = {
   cola: "水、白砂糖、果葡糖浆、二氧化碳、焦糖色、磷酸、咖啡因、食用香精",
   yogurt: "生牛乳、白砂糖、果胶、明胶、保加利亚乳杆菌、嗜热链球菌、食用香精",
   latiao: "小麦粉、水、植物油、食用盐、白砂糖、辣椒、花椒、单硬脂酸甘油酯、三氯蔗糖、脱氢乙酸钠、山梨酸钾、甜蜜素、食用香精、辣椒红",
   bread: "全麦粉、水、白砂糖、黄油、鸡蛋、酵母、食用盐、维生素 C",
+  chocolate: "白砂糖、可可脂、可可液块、全脂乳粉、乳糖、卵磷脂、食用香精",
+  ham: "猪肉、鸡肉、水、淀粉、大豆蛋白、食盐、白砂糖、卡拉胶、三聚磷酸钠、亚硝酸钠、红曲红",
+  icecream: "生牛乳、稀奶油、白砂糖、蛋黄、全脂乳粉、明胶、食用香精",
+  noodles: "小麦粉、精炼棕榈油、淀粉、食盐、白砂糖、酵母抽提物、五香粉、焦糖色、特丁基对苯二酚",
+  juice: "水、浓缩橙汁、白砂糖、果葡糖浆、柠檬酸、维生素 C、食用香精、β-胡萝卜素",
+  tofu: "大豆、水、葡萄糖酸-δ-内酯",
 };
 // ============ 解析逻辑 ============
 function splitIngredients(text) {
